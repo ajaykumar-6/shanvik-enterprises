@@ -21,7 +21,9 @@ dotenv.config();
 
 // Connect to database and sync offline inquiries
 connectDB().then(() => {
-  syncPendingInquiries().catch((err) => console.error("Startup Google Sheets sync error:", err.message));
+  syncPendingInquiries().catch((err) =>
+    console.error("Startup Google Sheets sync error:", err.message)
+  );
 });
 
 // Configure Cloudinary
@@ -29,15 +31,22 @@ configureCloudinary();
 
 const app = express();
 
+/* ===========================
+   Trust Render Reverse Proxy
+   =========================== */
+app.set("trust proxy", 1);
+
 // Security HTTP headers
-app.use(helmet({
-  crossOriginResourcePolicy: false, // Allows loading images from server if needed
-}));
+app.use(
+  helmet({
+    crossOriginResourcePolicy: false,
+  })
+);
 
 // Enable CORS
 app.use(
   cors({
-    origin: "*", // In production, customize this to match frontend URL
+    origin: "*", // Change this to your frontend URL in production
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "x-auth-token"],
   })
@@ -50,10 +59,15 @@ app.use(express.urlencoded({ extended: true }));
 // Rate limiting
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 1000, // limit each IP to 1000 requests per windowMs
-  message: "Too many requests from this IP, please try again later.",
+  max: 1000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    message: "Too many requests from this IP, please try again later.",
+  },
 });
-app.use("/api/", limiter);
+
+app.use("/api", limiter);
 
 // Mount routers
 app.use("/api/auth", authRoutes);
@@ -65,17 +79,22 @@ app.use("/api/inquiries", inquiryRoutes);
 
 // Root route
 app.get("/", (req, res) => {
-  res.json({ message: "Shanvik Enterprises API is running..." });
+  res.json({
+    message: "Shanvik Enterprises API is running...",
+  });
 });
 
 // 404 handler
-app.use((req, res, next) => {
-  res.status(404).json({ message: `Route not found - ${req.originalUrl}` });
+app.use((req, res) => {
+  res.status(404).json({
+    message: `Route not found - ${req.originalUrl}`,
+  });
 });
 
-// 500 handler
+// Error handler
 app.use((err, req, res, next) => {
   console.error(err.stack);
+
   res.status(err.status || 500).json({
     message: err.message || "Internal Server Error",
     stack: process.env.NODE_ENV === "development" ? err.stack : {},
@@ -85,5 +104,7 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
-  console.log(`Server running in ${process.env.NODE_ENV || "development"} mode on port ${PORT}`);
+  console.log(
+    `Server running in ${process.env.NODE_ENV || "development"} mode on port ${PORT}`
+  );
 });
